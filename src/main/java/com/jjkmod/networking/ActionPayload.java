@@ -10,6 +10,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 public record ActionPayload(int action, int value) implements CustomPacketPayload {
     public static final int USE_SLOT = 0;
     public static final int EQUIP = 1;
+    public static final int PROMOTE = 2;
     public static final Type<ActionPayload> TYPE = new Type<>(JJKMod.id("action"));
     public static final StreamCodec<RegistryFriendlyByteBuf, ActionPayload> CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, ActionPayload::action,

@@ -6,6 +6,7 @@ import com.jjkmod.data.PlayerData;
 import com.jjkmod.networking.ActionPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import com.jjkmod.progression.Grade;
+import com.jjkmod.progression.Progression;
 import com.jjkmod.ritual.Ritual;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
@@ -91,8 +92,8 @@ public class RitualMenuScreen extends Screen {
         if (tab == 0) {
             lines(g, x, y, "Nombre: " + minecraft.player.getName().getString(),
                     "Grado: " + data.grade().displayName(),
-                    "Nivel: " + data.level(),
-                    "Experiencia: " + data.xp());
+                    "Nivel: " + data.level() + " / " + Progression.maxLevel(data.grade()));
+            xpBar(g, x, y + 60);
         } else if (tab == 1) {
             lines(g, x, y, "Salud: " + (int) minecraft.player.getHealth() + " / "
                             + (int) minecraft.player.getMaxHealth(),
@@ -114,18 +115,53 @@ public class RitualMenuScreen extends Screen {
                 y += Math.min(30, (h - 72) / 4);
             }
         } else if (tab == 3) {
-            int next = data.grade().ordinal() + 1;
-            lines(g, x, y, "Grado actual: " + data.grade().displayName(),
-                    "Siguiente: " + (next < Grade.values().length
-                            ? Grade.values()[next].displayName() : "grado máximo"),
-                    "Experiencia: " + data.xp(),
-                    "Requisitos y pruebas: sin definir");
+            Progression.Requirement req = Progression.requirementFor(data.grade());
+            if (req == null) {
+                lines(g, x, y, "Grado actual: " + data.grade().displayName(), "Alcanzaste el grado máximo.");
+            } else {
+                Grade next = Grade.values()[data.grade().ordinal() + 1];
+                g.drawString(font, data.grade().displayName() + "  >  " + next.displayName(), x, y, WHITE);
+                need(g, x, y + 16, "Nivel " + req.minLevel(), data.level(), req.minLevel());
+                need(g, x, y + 30, "Derrotas", data.cursesDefeated(), req.kills());
+                if (req.trialId() != null) {
+                    need(g, x, y + 44, req.trialName(), Progression.trialProgress(data), req.trialCount());
+                }
+                xpBar(g, x, y + 64);
+                boolean ready = Progression.canPromote(data);
+                int bx = left + w - 110;
+                int by = top + h - 30;
+                g.fill(bx, by, bx + 96, by + 18, ready ? accent : 0xFF1B1B22);
+                g.drawCenteredString(font, "Ascender", bx + 48, by + 5, ready ? WHITE : GREY);
+            }
         }
+    }
+
+    private void need(GuiGraphics g, int x, int y, String label, int have, int want) {
+        boolean met = have >= want;
+        g.drawString(font, (met ? "+ " : "- ") + label + ": " + Math.min(have, want) + " / " + want,
+                x, y, met ? accent : WHITE);
+    }
+
+    private void xpBar(GuiGraphics g, int x, int y) {
+        int needed = Progression.xpForNext(data.level());
+        int width = w - 28;
+        g.fill(x, y, x + width, y + 7, 0xFF15151A);
+        g.fill(x, y, x + (int) (width * Math.min(1f, data.xp() / (float) needed)), y + 7, accent);
+        g.renderOutline(x, y, width, 7, GREY);
+        boolean capped = data.level() >= Progression.maxLevel(data.grade());
+        g.drawString(font, "XP " + data.xp() + " / " + needed + (capped ? "  (nivel máximo del grado)" : ""),
+                x, y + 10, GREY);
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (super.mouseClicked(mouseX, mouseY, button)) {
+            return true;
+        }
+        if (button == 0 && tab == 3 && Progression.canPromote(data)
+                && mouseX >= left + w - 110 && mouseX < left + w - 14
+                && mouseY >= top + h - 30 && mouseY < top + h - 12) {
+            ClientPlayNetworking.send(new ActionPayload(ActionPayload.PROMOTE, 0));
             return true;
         }
         int step = Math.min(30, (h - 72) / 4);

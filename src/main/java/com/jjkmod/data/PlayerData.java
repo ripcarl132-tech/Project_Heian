@@ -56,6 +56,26 @@ public record PlayerData(String ritual, int level, int xp, Grade grade, float en
                 missionsCompleted, unlockedAbilities, missionProgress, slots);
     }
 
+    public PlayerData withLevelXp(int newLevel, int newXp) {
+        return new PlayerData(ritual, newLevel, newXp, grade, energy, cursesDefeated,
+                missionsCompleted, unlockedAbilities, missionProgress, slots);
+    }
+
+    public PlayerData withKills(int kills) {
+        return new PlayerData(ritual, level, xp, grade, energy, kills,
+                missionsCompleted, unlockedAbilities, missionProgress, slots);
+    }
+
+    public PlayerData withProgress(Map<String, Integer> progress) {
+        return new PlayerData(ritual, level, xp, grade, energy, cursesDefeated,
+                missionsCompleted, unlockedAbilities, progress, slots);
+    }
+
+    public PlayerData withGrade(Grade newGrade, int missions) {
+        return new PlayerData(ritual, level, xp, newGrade, energy, cursesDefeated,
+                missions, unlockedAbilities, missionProgress, slots);
+    }
+
     /** Mueve la habilidad a la siguiente ranura; después de la cuarta, la quita. */
     public PlayerData withCycledSlot(int ability) {
         List<Integer> next = new ArrayList<>(DEFAULT_SLOTS.size());

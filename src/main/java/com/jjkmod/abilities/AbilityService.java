@@ -5,6 +5,7 @@ import com.jjkmod.data.PlayerData;
 import com.jjkmod.networking.ActionPayload;
 import com.jjkmod.networking.SyncPayload;
 import com.jjkmod.player.PlayerDataManager;
+import com.jjkmod.progression.ProgressionEvents;
 import com.jjkmod.ritual.Ritual;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -58,6 +59,10 @@ public final class AbilityService {
     }
 
     public static void handle(ServerPlayer player, ActionPayload action) {
+        if (action.action() == ActionPayload.PROMOTE) {
+            ProgressionEvents.tryPromote(player);
+            return;
+        }
         PlayerData data = PlayerDataManager.get(player);
         Ritual ritual = Ritual.byId(data.ritual());
         int value = action.value();
@@ -97,7 +102,7 @@ public final class AbilityService {
         sync(player);
     }
 
-    private static void sync(ServerPlayer player) {
+    public static void sync(ServerPlayer player) {
         List<Integer> remaining = new ArrayList<>();
         for (int at : readyAt(player)) {
             remaining.add(Math.max(0, at - player.server.getTickCount()));
