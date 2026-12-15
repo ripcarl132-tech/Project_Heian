@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "jjkmod",
+  "version": "${version}",
+  "name": "JJK Mod",
+  "description": "Rituales, grados y maldiciones inspirados en Jujutsu Kaisen.",
+  "authors": ["TuNombre"],
+  "license": "All-Rights-Reserved",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.jjkmod.JJKMod"],
+    "client": ["com.jjkmod.client.JJKModClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
