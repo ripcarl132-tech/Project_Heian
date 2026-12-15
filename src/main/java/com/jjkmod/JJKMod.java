@@ -1,5 +1,8 @@
 package com.jjkmod;
 
+import com.jjkmod.data.ModAttachments;
+import com.jjkmod.player.PlayerEvents;
+import com.jjkmod.registry.JJKCommands;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.resources.ResourceLocation;
@@ -13,6 +16,9 @@ public class JJKMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        ModAttachments.register();
+        PlayerEvents.register();
+        JJKCommands.register();
         ServerLifecycleEvents.SERVER_STARTED.register(server ->
                 LOGGER.info("[JJK] Servidor listo"));
         LOGGER.info("[JJK] Mod inicializado");

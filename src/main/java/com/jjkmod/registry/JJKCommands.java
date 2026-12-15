@@ -1,0 +1,47 @@
+package com.jjkmod.registry;
+
+import com.jjkmod.data.PlayerData;
+import com.jjkmod.player.PlayerDataManager;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+
+/** Comandos de prueba: /jjk datos y /jjk xp <cantidad> (este requiere trucos o ser operador). */
+public final class JJKCommands {
+    private JJKCommands() {
+    }
+
+    public static void register() {
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+                dispatcher.register(Commands.literal("jjk")
+                        .then(Commands.literal("datos").executes(JJKCommands::showData))
+                        .then(Commands.literal("xp")
+                                .requires(source -> source.hasPermission(2))
+                                .then(Commands.argument("cantidad", IntegerArgumentType.integer(1, 100000))
+                                        .executes(JJKCommands::addXp)))));
+    }
+
+    private static int showData(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        PlayerData data = PlayerDataManager.get(context.getSource().getPlayerOrException());
+        String text = "Ritual: " + data.ritual()
+                + "\nGrado: " + data.grade().displayName()
+                + "\nNivel: " + data.level() + " | XP: " + data.xp()
+                + "\nEnergía maldita: " + (int) data.energy()
+                + "\nMaldiciones derrotadas: " + data.cursesDefeated()
+                + "\nMisiones completadas: " + data.missionsCompleted();
+        context.getSource().sendSuccess(() -> Component.literal(text), false);
+        return 1;
+    }
+
+    private static int addXp(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        int amount = IntegerArgumentType.getInteger(context, "cantidad");
+        PlayerData data = PlayerDataManager.update(
+                context.getSource().getPlayerOrException(), d -> d.withAddedXp(amount));
+        context.getSource().sendSuccess(() -> Component.literal("XP total: " + data.xp()), false);
+        return 1;
+    }
+}
