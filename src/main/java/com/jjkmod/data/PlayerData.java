@@ -41,6 +41,11 @@ public record PlayerData(String ritual, int level, int xp, Grade grade, float en
         return new PlayerData(NO_RITUAL, 1, 0, Grade.GRADE_4, START_ENERGY, 0, 0, List.of(), Map.of());
     }
 
+    public PlayerData withRitual(String newRitual) {
+        return new PlayerData(newRitual, level, xp, grade, energy, cursesDefeated,
+                missionsCompleted, unlockedAbilities, missionProgress);
+    }
+
     public PlayerData withAddedXp(int amount) {
         int total = (int) Math.min(Integer.MAX_VALUE, (long) xp + amount);
         return new PlayerData(ritual, level, total, grade, energy, cursesDefeated,

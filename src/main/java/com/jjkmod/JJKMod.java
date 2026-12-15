@@ -1,6 +1,7 @@
 package com.jjkmod;
 
 import com.jjkmod.data.ModAttachments;
+import com.jjkmod.networking.JJKNetworking;
 import com.jjkmod.player.PlayerEvents;
 import com.jjkmod.registry.JJKCommands;
 import net.fabricmc.api.ModInitializer;
@@ -19,6 +20,7 @@ public class JJKMod implements ModInitializer {
         ModAttachments.register();
         PlayerEvents.register();
         JJKCommands.register();
+        JJKNetworking.register();
         ServerLifecycleEvents.SERVER_STARTED.register(server ->
                 LOGGER.info("[JJK] Servidor listo"));
         LOGGER.info("[JJK] Mod inicializado");
