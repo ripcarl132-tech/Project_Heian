@@ -1,1 +1,8 @@
-{}
+{
+  "key.jjkmod.menu": "Abrir menú de hechicero",
+  "category.jjkmod": "JJK Mod",
+  "key.jjkmod.slot1": "Técnica ranura 1",
+  "key.jjkmod.slot2": "Técnica ranura 2",
+  "key.jjkmod.slot3": "Técnica ranura 3",
+  "key.jjkmod.slot4": "Técnica ranura 4"
+}
