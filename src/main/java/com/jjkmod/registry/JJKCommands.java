@@ -2,6 +2,9 @@ package com.jjkmod.registry;
 
 import com.jjkmod.data.PlayerData;
 import com.jjkmod.player.PlayerDataManager;
+import com.jjkmod.progression.Progression;
+import com.jjkmod.progression.ProgressionEvents;
+import net.minecraft.server.level.ServerPlayer;
 import com.jjkmod.ritual.Ritual;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -38,6 +41,10 @@ public final class JJKCommands {
             }
                 dispatcher.register(Commands.literal("jjk")
                         .then(Commands.literal("datos").executes(JJKCommands::showData))
+                        .then(Commands.literal("ascender").executes(context -> {
+                            ProgressionEvents.tryPromote(context.getSource().getPlayerOrException());
+                            return 1;
+                        }))
                         .then(Commands.literal("xp")
                                 .requires(source -> source.hasPermission(2))
                                 .then(Commands.argument("cantidad", IntegerArgumentType.integer(1, 100000))
@@ -59,9 +66,11 @@ public final class JJKCommands {
 
     private static int addXp(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         int amount = IntegerArgumentType.getInteger(context, "cantidad");
-        PlayerData data = PlayerDataManager.update(
-                context.getSource().getPlayerOrException(), d -> d.withAddedXp(amount));
-        context.getSource().sendSuccess(() -> Component.literal("XP total: " + data.xp()), false);
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        ProgressionEvents.giveXp(player, amount);
+        PlayerData data = PlayerDataManager.get(player);
+        context.getSource().sendSuccess(() -> Component.literal("Nivel " + data.level() + " | XP "
+                + data.xp() + " / " + Progression.xpForNext(data.level())), false);
         return 1;
     }
 }

@@ -1,5 +1,7 @@
 package com.jjkmod.entities;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -12,13 +14,16 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /** Corte de Desmantelar. Se mueve igual en cliente y servidor; el daño solo lo calcula el servidor. */
 public class SlashEntity extends Entity {
     public static final int LIFETIME = 12;
+    private static final float MAX_HARDNESS = 5f;
     private ServerPlayer owner;
     private float damage;
+    private float power;
 
     public SlashEntity(EntityType<? extends SlashEntity> type, Level level) {
         super(type, level);
@@ -28,6 +33,7 @@ public class SlashEntity extends Entity {
     public void setup(ServerPlayer caster, float amount) {
         owner = caster;
         damage = amount;
+        power = amount * 2;
     }
 
     @Override
@@ -37,8 +43,7 @@ public class SlashEntity extends Entity {
         Vec3 to = from.add(getDeltaMovement());
         if (level() instanceof ServerLevel server) {
             BlockPos pos = BlockPos.containing(to);
-            if (owner == null || tickCount > LIFETIME || !server.isLoaded(pos)
-                    || server.getBlockState(pos).blocksMotion()) {
+            if (owner == null || tickCount > LIFETIME || !server.isLoaded(pos) || !cut(server, to)) {
                 discard();
                 return;
             }
@@ -53,6 +58,46 @@ public class SlashEntity extends Entity {
             }
         }
         setPos(to);
+    }
+
+    /** Corta los bloques de la trayectoria. Devuelve false si el corte debe detenerse. */
+    private boolean cut(ServerLevel level, Vec3 center) {
+        Vec3 dir = getDeltaMovement().normalize();
+        Vec3 side = dir.cross(new Vec3(0, 1, 0));
+        side = side.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : side.normalize();
+        Vec3 up = side.cross(dir).normalize();
+        BlockPos middle = BlockPos.containing(center);
+        Set<BlockPos> targets = new LinkedHashSet<>();
+        targets.add(middle);
+        for (int[] o : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            targets.add(BlockPos.containing(center.add(side.scale(o[0])).add(up.scale(o[1]))));
+        }
+        for (BlockPos pos : targets) {
+            if (!level.isLoaded(pos)) {
+                continue;
+            }
+            BlockState state = level.getBlockState(pos);
+            if (state.isAir()) {
+                continue;
+            }
+            float hardness = state.getDestroySpeed(level, pos);
+            boolean breakable = hardness >= 0 && hardness <= MAX_HARDNESS
+                    && level.getBlockEntity(pos) == null
+                    && owner.mayBuild() && level.mayInteract(owner, pos);
+            if (!breakable) {
+                if (pos.equals(middle) && state.blocksMotion()) {
+                    return false;
+                }
+                continue;
+            }
+            float cost = Math.max(0.5f, hardness);
+            if (power < cost) {
+                return false;
+            }
+            power -= cost;
+            level.destroyBlock(pos, true, owner);
+        }
+        return true;
     }
 
     private void impact(ServerLevel level, LivingEntity target) {
