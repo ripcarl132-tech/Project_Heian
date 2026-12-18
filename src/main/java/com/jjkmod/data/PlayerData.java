@@ -20,7 +20,7 @@ public record PlayerData(String ritual, int level, int xp, Grade grade, float en
             Codec.INT.optionalFieldOf("level", 1).forGetter(PlayerData::level),
             Codec.INT.optionalFieldOf("xp", 0).forGetter(PlayerData::xp),
             Grade.CODEC.optionalFieldOf("grade", Grade.GRADE_4).forGetter(PlayerData::grade),
-            Codec.FLOAT.optionalFieldOf("energy", 100f).forGetter(PlayerData::energy),
+            Codec.FLOAT.optionalFieldOf("energy", 50f).forGetter(PlayerData::energy),
             Codec.INT.optionalFieldOf("curses_defeated", 0).forGetter(PlayerData::cursesDefeated),
             Codec.INT.optionalFieldOf("missions_completed", 0).forGetter(PlayerData::missionsCompleted),
             Codec.STRING.listOf().optionalFieldOf("unlocked_abilities", List.of())
@@ -37,7 +37,7 @@ public record PlayerData(String ritual, int level, int xp, Grade grade, float en
     }
 
     public static PlayerData createDefault() {
-        return new PlayerData(NO_RITUAL, 1, 0, Grade.GRADE_4, 100f, 0, 0, List.of(), Map.of(), DEFAULT_SLOTS);
+        return new PlayerData(NO_RITUAL, 1, 0, Grade.GRADE_4, 50f, 0, 0, List.of(), Map.of(), DEFAULT_SLOTS);
     }
 
     public PlayerData withRitual(String value) {
