@@ -4,6 +4,7 @@ import com.jjkmod.JJKMod;
 import com.jjkmod.entities.BoltEntity;
 import com.jjkmod.entities.CurseEntity;
 import com.jjkmod.entities.CutEntity;
+import com.jjkmod.entities.LapseBlueEntity;
 import com.jjkmod.entities.CurseGrade;
 import com.jjkmod.entities.ShikigamiEntity;
 import com.jjkmod.entities.ShikigamiKind;
@@ -36,6 +37,11 @@ public final class ModEntities {
             BuiltInRegistries.ENTITY_TYPE, JJKMod.id("cut"),
             EntityType.Builder.<CutEntity>of(CutEntity::new, MobCategory.MISC)
                     .sized(0.3f, 0.3f).clientTrackingRange(10).updateInterval(20).noSave().build("cut"));
+
+    public static final EntityType<LapseBlueEntity> LAPSE_BLUE = Registry.register(
+            BuiltInRegistries.ENTITY_TYPE, JJKMod.id("lapse_blue"),
+            EntityType.Builder.<LapseBlueEntity>of(LapseBlueEntity::new, MobCategory.MISC)
+                    .sized(0.5f, 0.5f).clientTrackingRange(16).updateInterval(20).noSave().build("lapse_blue"));
 
     public static final Map<CurseGrade, EntityType<CurseEntity>> CURSES = new EnumMap<>(CurseGrade.class);
 
