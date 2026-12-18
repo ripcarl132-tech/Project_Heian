@@ -14,6 +14,7 @@ public final class JJKNetworking {
         PayloadTypeRegistry.playC2S().register(RequestMenuPayload.TYPE, RequestMenuPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(SyncPayload.TYPE, SyncPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(ActionPayload.TYPE, ActionPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(ChargePosePayload.TYPE, ChargePosePayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ActionPayload.TYPE, (payload, context) ->
                 AbilityService.handle(context.player(), payload));
         ServerPlayNetworking.registerGlobalReceiver(RequestMenuPayload.TYPE, (payload, context) ->

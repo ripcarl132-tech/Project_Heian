@@ -1,8 +1,11 @@
 package com.jjkmod.registry;
 
+import com.jjkmod.abilities.AbilityService;
+import com.jjkmod.combat.Stats;
 import com.jjkmod.data.PlayerData;
 import com.jjkmod.entities.CurseGrade;
 import com.jjkmod.player.PlayerDataManager;
+import com.jjkmod.progression.Grade;
 import com.jjkmod.progression.Progression;
 import com.jjkmod.progression.ProgressionEvents;
 import net.minecraft.server.level.ServerPlayer;
@@ -58,6 +61,10 @@ public final class JJKCommands {
                             ProgressionEvents.tryPromote(context.getSource().getPlayerOrException());
                             return 1;
                         }))
+                        .then(Commands.literal("desbloquear")
+                                .requires(source -> source.hasPermission(2)
+                                        || source.getServer().isSingleplayer())
+                                .executes(JJKCommands::unlockAll))
                         .then(Commands.literal("xp")
                                 .requires(source -> source.hasPermission(2))
                                 .then(Commands.argument("cantidad", IntegerArgumentType.integer(1, 100000))
@@ -74,6 +81,20 @@ public final class JJKCommands {
                 + "\nMaldiciones derrotadas: " + data.cursesDefeated()
                 + "\nMisiones completadas: " + data.missionsCompleted();
         context.getSource().sendSuccess(() -> Component.literal(text), false);
+        return 1;
+    }
+
+    /** Grado especial, nivel máximo y energía llena: abre todas las técnicas del ritual actual. */
+    private static int unlockAll(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        PlayerData data = PlayerDataManager.update(player, d -> {
+            PlayerData special = d.withGrade(Grade.SPECIAL, Math.max(d.missionsCompleted(), 3))
+                    .withLevelXp(Progression.maxLevel(Grade.SPECIAL), 0);
+            return special.withEnergy(Stats.maxEnergy(special));
+        });
+        AbilityService.sync(player);
+        context.getSource().sendSuccess(() -> Component.literal("Desbloqueado: " + data.grade().displayName()
+                + ", nivel " + data.level() + ". Todas las técnicas de tu ritual están disponibles."), false);
         return 1;
     }
 

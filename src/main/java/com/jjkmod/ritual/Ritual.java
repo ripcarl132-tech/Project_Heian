@@ -8,7 +8,7 @@ public enum Ritual {
     SANTUARIO("santuario", "Santuario", List.of(
             new Ability("Desmantelar", Grade.GRADE_4, 15, 3),
             new Ability("Cleave", Grade.GRADE_3, 25, 6),
-            new Ability("Llamas", Grade.GRADE_2, 35, 10),
+            new Ability("Fuga", Grade.GRADE_2, 35, 10),
             new Ability("Santuario Malévolo", Grade.SPECIAL, 100, 120))),
     INFINITO("infinito", "Infinito", List.of(
             new Ability("Infinito", Grade.GRADE_4, 30, 20),

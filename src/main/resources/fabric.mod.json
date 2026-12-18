@@ -7,6 +7,9 @@
   "authors": ["TuNombre"],
   "license": "All-Rights-Reserved",
   "environment": "*",
+  "mixins": [
+    { "config": "jjkmod.client.mixins.json", "environment": "client" }
+  ],
   "entrypoints": {
     "main": ["com.jjkmod.JJKMod"],
     "client": ["com.jjkmod.client.JJKModClient"]
