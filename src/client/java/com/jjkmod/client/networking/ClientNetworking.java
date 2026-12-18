@@ -29,6 +29,7 @@ public final class ClientNetworking {
         KeyMapping menuKey = key("menu", GLFW.GLFW_KEY_K);
         KeyMapping[] slotKeys = {key("slot1", GLFW.GLFW_KEY_Z), key("slot2", GLFW.GLFW_KEY_X),
                 key("slot3", GLFW.GLFW_KEY_C), key("slot4", GLFW.GLFW_KEY_V)};
+        final boolean[] wasDown = new boolean[4];
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (menuKey.consumeClick()) {
                 if (client.screen == null && ClientPlayNetworking.canSend(RequestMenuPayload.TYPE)) {
@@ -41,6 +42,12 @@ public final class ClientNetworking {
                         ClientPlayNetworking.send(new ActionPayload(ActionPayload.USE_SLOT, i));
                     }
                 }
+                // Soltar la tecla: lanza las técnicas que se cargan (Fuga).
+                boolean down = slotKeys[i].isDown();
+                if (wasDown[i] && !down && ClientPlayNetworking.canSend(ActionPayload.TYPE)) {
+                    ClientPlayNetworking.send(new ActionPayload(ActionPayload.RELEASE, i));
+                }
+                wasDown[i] = down;
             }
         });
         ClientPlayNetworking.registerGlobalReceiver(OpenMenuPayload.TYPE, (payload, context) ->
