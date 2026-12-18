@@ -1,7 +1,11 @@
 package com.jjkmod.abilities;
 
+import com.jjkmod.combat.Stats;
+import com.jjkmod.entities.CurseEntity;
+import com.jjkmod.entities.CutEntity;
 import com.jjkmod.entities.ShikigamiEntity;
 import com.jjkmod.entities.ShikigamiKind;
+import com.jjkmod.player.PlayerDataManager;
 import com.jjkmod.registry.ModEntities;
 import com.jjkmod.ritual.Ritual;
 import java.util.ArrayList;
@@ -15,6 +19,7 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,7 +28,10 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -67,6 +75,7 @@ public final class Techniques {
     public static void clear() {
         TASKS.clear();
         INFINITY_UNTIL.clear();
+        FUGA.clear();
         Nullify.clear();
     }
 
@@ -76,7 +85,7 @@ public final class Techniques {
                 switch (index) {
                     case 0 -> Dismantle.cast(p, 6 * mult);
                     case 1 -> cleave(p, mult);
-                    case 2 -> flames(p, mult);
+                    case 2 -> startFuga(p);
                     default -> domain(p, mult);
                 }
             }
@@ -132,52 +141,217 @@ public final class Techniques {
 
     // ---------- Santuario ----------
 
+    /** Energía maldita aproximada de un ser; sirve para calcular el daño de Cleave. */
+    private static float energyOf(LivingEntity e) {
+        if (e instanceof ServerPlayer sp) {
+            return PlayerDataManager.get(sp).energy();
+        }
+        if (e instanceof CurseEntity curse) {
+            return switch (curse.grade()) {
+                case WEAK -> 15f;
+                case GRADE_3 -> 30f;
+                case GRADE_2 -> 70f;
+                case GRADE_1 -> 150f;
+                case SPECIAL -> 400f;
+            };
+        }
+        if (e instanceof ShikigamiEntity) {
+            return 40f;
+        }
+        return e.getMaxHealth() * 0.5f;
+    }
+
+    /** Cleave: torbellino de cortes alrededor de la víctima. Más daño cuanta más energía tenga. */
     private static void cleave(ServerPlayer p, float mult) {
         ServerLevel level = p.serverLevel();
         Vec3 eye = p.getEyePosition();
         Vec3 look = p.getLookAngle();
         p.swing(InteractionHand.MAIN_HAND, true);
-        sound(level, eye, SoundEvents.PLAYER_ATTACK_STRONG, 1.6f, 0.6f);
+        LivingEntity victim = null;
+        double best = Double.MAX_VALUE;
         for (LivingEntity e : near(level, p, eye.add(look.scale(2.5)), 3.5)) {
             Vec3 to = e.getBoundingBox().getCenter().subtract(eye);
-            if (to.length() > 5.5 || to.normalize().dot(look) < 0.4) {
-                continue;
-            }
-            // El daño crece con la vida del objetivo, como en la técnica original.
-            if (hurt(p, e, 14 * mult + e.getMaxHealth() * 0.08f)) {
-                level.sendParticles(ParticleTypes.CRIT, e.getX(), e.getY(0.5), e.getZ(), 20, 0.3, 0.4, 0.3, 0.4);
+            if (to.length() <= 5.5 && to.normalize().dot(look) >= 0.5 && to.length() < best) {
+                best = to.length();
+                victim = e;
             }
         }
-        Vec3 side = look.cross(new Vec3(0, 1, 0)).normalize();
-        Vec3 up = side.cross(look).normalize();
-        for (int s = 0; s < 2; s++) {
-            for (int i = -12; i <= 12; i++) {
-                double t = i / 12.0;
-                Vec3 c = eye.add(look.scale(3.2)).add(side.scale(t * 2.8)).add(up.scale(t * (s == 0 ? 1.8 : -1.8)));
-                dust(level, Math.abs(i) < 7 ? BLACK : RED, c, 2, 0.04);
+        final LivingEntity target = victim;
+        final Vec3 fixed = eye.add(look.scale(3));
+        final float total = 12 * mult + (target != null ? energyOf(target) * 0.2f : 0f);
+        sound(level, eye, SoundEvents.PLAYER_ATTACK_STRONG, 1.6f, 0.6f);
+        TASKS.add(new Task() {
+            int age;
+
+            @Override
+            public boolean tick() {
+                if (age++ >= 12 || !p.isAlive() || p.hasDisconnected()) {
+                    return false;
+                }
+                Vec3 c = target != null && target.isAlive() ? target.getBoundingBox().getCenter() : fixed;
+                spawnCuts(level, c, 2);
+                if (age % 2 == 0) {
+                    level.sendParticles(RED, c.x, c.y, c.z, 14, 1.0, 0.7, 1.0, 0);
+                }
+                if (age % 2 == 0) {
+                    sound(level, c, SoundEvents.PLAYER_ATTACK_SWEEP, 1f, 0.6f + level.random.nextFloat() * 0.6f);
+                    for (LivingEntity e : near(level, p, c, 2.6)) {
+                        e.invulnerableTime = 0;
+                        hurt(p, e, (e == target ? total : total * 0.5f) / 6f);
+                        level.sendParticles(ParticleTypes.SWEEP_ATTACK, e.getX(), e.getY(0.5), e.getZ(), 1, 0.3, 0.3, 0.3, 0);
+                    }
+                }
+                return true;
             }
-        }
-        level.sendParticles(ParticleTypes.SWEEP_ATTACK, eye.x + look.x * 3, eye.y + look.y * 3, eye.z + look.z * 3, 2, 0.5, 0.4, 0.5, 0);
+        });
     }
 
-    private static void flames(ServerPlayer p, float mult) {
-        ServerLevel level = p.serverLevel();
-        Vec3 eye = p.getEyePosition();
-        Vec3 look = p.getLookAngle();
-        sound(level, eye, SoundEvents.BLAZE_SHOOT, 1.5f, 0.7f);
-        for (double d = 1; d <= 9; d += 0.5) {
-            double r = 0.3 + d * 0.22;
-            Vec3 c = eye.add(look.scale(d));
-            level.sendParticles(ParticleTypes.FLAME, c.x, c.y, c.z, 8, r * 0.5, r * 0.5, r * 0.5, 0.02);
-            level.sendParticles(ParticleTypes.LAVA, c.x, c.y, c.z, 1, r * 0.4, r * 0.4, r * 0.4, 0);
-            level.sendParticles(ParticleTypes.SMOKE, c.x, c.y, c.z, 2, r * 0.5, r * 0.5, r * 0.5, 0.01);
+    /** Líneas de corte (negras con borde blanco) alrededor de un punto. */
+    private static void spawnCuts(ServerLevel level, Vec3 c, int count) {
+        for (int i = 0; i < count; i++) {
+            double a = level.random.nextDouble() * Math.PI * 2;
+            double r = 0.5 + level.random.nextDouble() * 0.9;
+            CutEntity cut = new CutEntity(ModEntities.CUT, level);
+            cut.moveTo(c.x + Math.cos(a) * r, c.y + (level.random.nextDouble() - 0.5) * 1.6, c.z + Math.sin(a) * r,
+                    (float) Math.toDegrees(a) + 90f + (level.random.nextFloat() - 0.5f) * 50f, 0f);
+            level.addFreshEntity(cut);
         }
-        for (LivingEntity e : near(level, p, eye.add(look.scale(4.5)), 5)) {
-            Vec3 to = e.getBoundingBox().getCenter().subtract(eye);
-            if (to.length() <= 9.5 && to.normalize().dot(look) > 0.75) {
-                if (hurt(p, e, 9 * mult)) {
-                    e.setRemainingFireTicks(160);
+    }
+
+    // ---------- Fuga (se carga mientras se mantiene la tecla) ----------
+
+    private static final Map<UUID, Integer> FUGA = new HashMap<>();
+
+    private static void startFuga(ServerPlayer p) {
+        if (FUGA.containsKey(p.getUUID())) {
+            return;
+        }
+        ServerLevel level = p.serverLevel();
+        FUGA.put(p.getUUID(), p.server.getTickCount());
+        sound(level, p.position(), SoundEvents.BLAZE_AMBIENT, 1.4f, 0.6f);
+        TASKS.add(() -> {
+            Integer start = FUGA.get(p.getUUID());
+            if (start == null || !p.isAlive() || p.hasDisconnected()) {
+                FUGA.remove(p.getUUID());
+                return false;
+            }
+            int ticks = p.server.getTickCount() - start;
+            if (ticks > 240) {
+                FUGA.remove(p.getUUID());
+                return false;
+            }
+            float charge = Math.min(1f, ticks / 60f);
+            p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 5, 2, false, false, false));
+            drawFireBow(level, p, charge);
+            int bars = (int) (charge * 10);
+            p.displayClientMessage(Component.literal("Fuga [" + "#".repeat(bars) + "-".repeat(10 - bars) + "]"), true);
+            if (ticks == 20 || ticks == 40 || ticks == 60) {
+                sound(level, p.position(), SoundEvents.FIRECHARGE_USE, 1f, 0.6f + ticks / 100f);
+            }
+            return true;
+        });
+    }
+
+    /** Arco, cuerda y flecha hechos de fuego delante del jugador; la cuerda se tensa con la carga. */
+    private static void drawFireBow(ServerLevel level, ServerPlayer p, float charge) {
+        Vec3 look = p.getLookAngle();
+        Vec3 side = look.cross(new Vec3(0, 1, 0));
+        side = side.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : side.normalize();
+        Vec3 up = side.cross(look).normalize();
+        Vec3 center = p.getEyePosition().add(look.scale(1.6)).add(0, -0.25, 0);
+        Vec3 nock = center.subtract(look.scale(0.15 + 0.75 * charge));
+        Vec3 top = center.add(up);
+        Vec3 bottom = center.subtract(up);
+        for (int i = -8; i <= 8; i++) {
+            double t = i / 8.0;
+            Vec3 pt = center.add(up.scale(t)).add(look.scale((1 - t * t) * 0.3));
+            level.sendParticles(ParticleTypes.FLAME, pt.x, pt.y, pt.z, 1, 0, 0, 0, 0);
+        }
+        for (int i = 0; i <= 8; i++) {
+            double s = i / 8.0;
+            Vec3 a = top.lerp(nock, s);
+            Vec3 b = bottom.lerp(nock, s);
+            level.sendParticles(ParticleTypes.SMALL_FLAME, a.x, a.y, a.z, 1, 0, 0, 0, 0);
+            level.sendParticles(ParticleTypes.SMALL_FLAME, b.x, b.y, b.z, 1, 0, 0, 0, 0);
+        }
+        for (int i = 0; i <= 10; i++) {
+            Vec3 pt = nock.add(look.scale(i / 10.0 * (0.95 + 0.75 * charge)));
+            level.sendParticles(ParticleTypes.FLAME, pt.x, pt.y, pt.z, 1, 0.02, 0.02, 0.02, 0);
+        }
+        level.sendParticles(ParticleTypes.FLAME, nock.x, nock.y, nock.z, 2 + (int) (6 * charge), 0.12, 0.12, 0.12, 0.02);
+        if (charge >= 1f) {
+            level.sendParticles(ParticleTypes.LAVA, center.x, center.y, center.z, 1, 0.3, 0.3, 0.3, 0);
+        }
+    }
+
+    /** Se llama al soltar la tecla: lanza la flecha con la fuerza acumulada. */
+    public static void release(ServerPlayer p) {
+        Integer start = FUGA.remove(p.getUUID());
+        if (start == null) {
+            return;
+        }
+        float charge = Math.min(1f, (p.server.getTickCount() - start) / 60f);
+        fireArrow(p, charge, Stats.techniqueMultiplier(PlayerDataManager.get(p)));
+    }
+
+    private static void fireArrow(ServerPlayer p, float charge, float mult) {
+        ServerLevel level = p.serverLevel();
+        final Vec3 dir = p.getLookAngle();
+        final Vec3 first = p.getEyePosition().add(dir.scale(1.0));
+        final double range = 24 + 56 * charge;
+        final float damage = 10 * mult * (1 + 2 * charge);
+        final double radius = 2 + 4 * charge;
+        p.swing(InteractionHand.MAIN_HAND, true);
+        sound(level, first, SoundEvents.BLAZE_SHOOT, 1.8f, 0.5f);
+        sound(level, first, SoundEvents.FIRECHARGE_USE, 1.5f, 0.5f);
+        TASKS.add(new Task() {
+            Vec3 pos = first;
+            double traveled;
+
+            @Override
+            public boolean tick() {
+                for (int step = 0; step < 3; step++) {
+                    pos = pos.add(dir);
+                    traveled += 1;
+                    BlockPos bp = BlockPos.containing(pos);
+                    if (!level.isLoaded(bp) || p.hasDisconnected()) {
+                        return false;
+                    }
+                    level.sendParticles(ParticleTypes.FLAME, pos.x, pos.y, pos.z, 3 + (int) (8 * charge),
+                            0.1 + 0.2 * charge, 0.1 + 0.2 * charge, 0.1 + 0.2 * charge, 0.02);
+                    level.sendParticles(ParticleTypes.LAVA, pos.x, pos.y, pos.z, 1, 0.1, 0.1, 0.1, 0);
+                    level.sendParticles(ParticleTypes.SMOKE, pos.x, pos.y, pos.z, 1, 0.1, 0.1, 0.1, 0.01);
+                    boolean hitBlock = level.getBlockState(bp).blocksMotion();
+                    boolean hitEntity = !near(level, p, pos, 0.9 + charge * 0.6).isEmpty();
+                    if (hitBlock || hitEntity || traveled >= range) {
+                        explodeFuga(level, p, pos, charge, damage, radius);
+                        return false;
+                    }
                 }
+                return true;
+            }
+        });
+    }
+
+    private static void explodeFuga(ServerLevel level, ServerPlayer p, Vec3 at, float charge, float damage, double radius) {
+        sound(level, at, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 2f, 0.6f);
+        level.sendParticles(ParticleTypes.EXPLOSION, at.x, at.y, at.z, 2 + (int) (charge * 5), radius * 0.4, radius * 0.3, radius * 0.4, 0);
+        level.sendParticles(ParticleTypes.FLAME, at.x, at.y, at.z, 60 + (int) (charge * 120), radius * 0.5, radius * 0.4, radius * 0.5, 0.08);
+        level.sendParticles(ParticleTypes.LAVA, at.x, at.y, at.z, 20, radius * 0.4, radius * 0.3, radius * 0.4, 0);
+        level.sendParticles(ParticleTypes.FLASH, at.x, at.y + 0.5, at.z, 1, 0, 0, 0, 0);
+        for (LivingEntity e : near(level, p, at, radius)) {
+            double d = e.position().distanceTo(at);
+            if (hurt(p, e, d < radius * 0.5 ? damage : damage * 0.6f)) {
+                e.setRemainingFireTicks(100 + (int) (200 * charge));
+            }
+        }
+        int fires = 2 + (int) (charge * 8);
+        for (int i = 0; i < fires; i++) {
+            BlockPos fp = BlockPos.containing(at).offset(level.random.nextInt((int) radius * 2 + 1) - (int) radius,
+                    level.random.nextInt(3) - 1, level.random.nextInt((int) radius * 2 + 1) - (int) radius);
+            if (level.isLoaded(fp) && level.getBlockState(fp).isAir() && p.mayBuild() && level.mayInteract(p, fp)
+                    && Blocks.FIRE.defaultBlockState().canSurvive(level, fp)) {
+                level.setBlockAndUpdate(fp, Blocks.FIRE.defaultBlockState());
             }
         }
     }

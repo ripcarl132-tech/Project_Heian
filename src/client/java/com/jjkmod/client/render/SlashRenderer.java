@@ -32,14 +32,14 @@ public class SlashRenderer extends EntityRenderer<SlashEntity> {
     public void render(SlashEntity entity, float yaw, float partialTick, PoseStack pose,
                        MultiBufferSource buffers, int light) {
         float age = entity.tickCount + partialTick;
-        float[] roll = {-35f, 30f, -70f};
+        float[] roll = {-80f, -15f, -115f}; // la textura ya viene inclinada 45°
         for (int i = 0; i < roll.length; i++) {
             float local = age - i * 1.5f;
             if (local < 0) {
                 continue;
             }
             int frame = Math.min(FRAMES.length - 1, (int) (local * FRAMES.length / SlashEntity.LIFETIME));
-            float size = (1.6f + 1.4f * Math.min(1f, local / 4f)) * (i == 0 ? 1f : 0.7f);
+            float size = 1.3f * (1.6f + 1.4f * Math.min(1f, local / 4f)) * (i == 0 ? 1f : 0.7f);
             pose.pushPose();
             pose.mulPose(Axis.YP.rotationDegrees(-entity.getYRot()));
             pose.mulPose(Axis.XP.rotationDegrees(entity.getXRot()));

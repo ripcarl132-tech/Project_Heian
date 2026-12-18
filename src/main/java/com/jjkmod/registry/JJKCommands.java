@@ -1,8 +1,11 @@
 package com.jjkmod.registry;
 
 import com.jjkmod.data.PlayerData;
+import com.jjkmod.abilities.AbilityService;
+import com.jjkmod.combat.Stats;
 import com.jjkmod.entities.CurseGrade;
 import com.jjkmod.player.PlayerDataManager;
+import com.jjkmod.progression.Grade;
 import com.jjkmod.progression.Progression;
 import com.jjkmod.progression.ProgressionEvents;
 import net.minecraft.server.level.ServerPlayer;
@@ -41,6 +44,33 @@ public final class JJKCommands {
                                     return 1;
                                 }))));
             }
+                dispatcher.register(Commands.literal("jjk").then(Commands.literal("desbloquear")
+                        .requires(source -> source.hasPermission(2) || source.getServer().isSingleplayer())
+                        .executes(context -> {
+                            ServerPlayer player = context.getSource().getPlayerOrException();
+                            PlayerDataManager.update(player, d -> d.withGrade(Grade.SPECIAL, d.missionsCompleted())
+                                    .withLevelXp(Progression.maxLevel(Grade.SPECIAL), 0));
+                            PlayerDataManager.update(player, d -> d.withEnergy(Stats.maxEnergy(d)));
+                            AbilityService.sync(player);
+                            context.getSource().sendSuccess(() -> Component.literal(
+                                    "Todo desbloqueado: grado especial, nivel 100 y energía completa"), false);
+                            return 1;
+                        })));
+                for (Grade target : Grade.values()) {
+                    String name = target == Grade.SPECIAL ? "especial" : target.name().replace("GRADE_", "");
+                    dispatcher.register(Commands.literal("jjk").then(Commands.literal("grado")
+                            .requires(source -> source.hasPermission(2) || source.getServer().isSingleplayer())
+                            .then(Commands.literal(name).executes(context -> {
+                                ServerPlayer player = context.getSource().getPlayerOrException();
+                                PlayerDataManager.update(player, d -> d.withGrade(target, d.missionsCompleted())
+                                        .withLevelXp(Progression.maxLevel(target), 0));
+                                PlayerDataManager.update(player, d -> d.withEnergy(Stats.maxEnergy(d)));
+                                AbilityService.sync(player);
+                                context.getSource().sendSuccess(() -> Component.literal(
+                                        "Grado: " + target.displayName()), false);
+                                return 1;
+                            }))));
+                }
                 for (CurseGrade grade : CurseGrade.values()) {
                     dispatcher.register(Commands.literal("jjk").then(Commands.literal("maldicion")
                             .requires(source -> source.hasPermission(2) || source.getServer().isSingleplayer())
