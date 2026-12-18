@@ -2,6 +2,7 @@ package com.jjkmod.registry;
 
 import com.jjkmod.JJKMod;
 import com.jjkmod.entities.BoltEntity;
+import com.jjkmod.entities.CleaveCutEntity;
 import com.jjkmod.entities.CurseEntity;
 import com.jjkmod.entities.CurseGrade;
 import com.jjkmod.entities.ShikigamiEntity;
@@ -25,6 +26,11 @@ public final class ModEntities {
             BuiltInRegistries.ENTITY_TYPE, JJKMod.id("slash"),
             EntityType.Builder.<SlashEntity>of(SlashEntity::new, MobCategory.MISC)
                     .sized(0.5f, 0.5f).clientTrackingRange(8).updateInterval(20).noSave().build("slash"));
+
+    public static final EntityType<CleaveCutEntity> CLEAVE_CUT = Registry.register(
+            BuiltInRegistries.ENTITY_TYPE, JJKMod.id("cleave_cut"),
+            EntityType.Builder.<CleaveCutEntity>of(CleaveCutEntity::new, MobCategory.MISC)
+                    .sized(0.5f, 0.5f).clientTrackingRange(8).updateInterval(20).noSave().build("cleave_cut"));
 
     public static final EntityType<BoltEntity> BOLT = Registry.register(
             BuiltInRegistries.ENTITY_TYPE, JJKMod.id("bolt"),

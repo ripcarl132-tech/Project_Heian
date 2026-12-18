@@ -70,6 +70,10 @@ public final class AbilityService {
             ProgressionEvents.tryPromote(player);
             return;
         }
+        if (action.action() == ActionPayload.RELEASE) {
+            Fuga.release(player, action.value());
+            return;
+        }
         PlayerData data = PlayerDataManager.get(player);
         Ritual ritual = Ritual.byId(data.ritual());
         int value = action.value();
@@ -83,6 +87,7 @@ public final class AbilityService {
             }
         } else if (action.action() == ActionPayload.USE_SLOT && value < data.slots().size()) {
             use(player, data, ritual, data.slots().get(value));
+            Fuga.bindKey(player, value);
         }
     }
 
