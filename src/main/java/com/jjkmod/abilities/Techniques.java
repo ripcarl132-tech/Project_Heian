@@ -1,7 +1,11 @@
 package com.jjkmod.abilities;
 
+import com.jjkmod.data.PlayerData;
+import com.jjkmod.entities.CleaveCutEntity;
+import com.jjkmod.entities.CurseEntity;
 import com.jjkmod.entities.ShikigamiEntity;
 import com.jjkmod.entities.ShikigamiKind;
+import com.jjkmod.player.PlayerDataManager;
 import com.jjkmod.registry.ModEntities;
 import com.jjkmod.ritual.Ritual;
 import java.util.ArrayList;
@@ -11,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -68,6 +73,7 @@ public final class Techniques {
         TASKS.clear();
         INFINITY_UNTIL.clear();
         Nullify.clear();
+        Fuga.clear();
     }
 
     public static void cast(ServerPlayer p, Ritual ritual, int index, float mult) {
@@ -76,7 +82,7 @@ public final class Techniques {
                 switch (index) {
                     case 0 -> Dismantle.cast(p, 6 * mult);
                     case 1 -> cleave(p, mult);
-                    case 2 -> flames(p, mult);
+                    case 2 -> Fuga.start(p, mult);
                     default -> domain(p, mult);
                 }
             }
@@ -121,7 +127,7 @@ public final class Techniques {
         return nearAll(level, owner, center, radius).stream().filter(e -> !Nullify.blocks(e)).toList();
     }
 
-    private static boolean hurt(ServerPlayer owner, LivingEntity target, float damage) {
+    static boolean hurt(ServerPlayer owner, LivingEntity target, float damage) {
         return TechniqueDamage.hurt(target, owner.damageSources().playerAttack(owner), damage);
     }
 
@@ -132,54 +138,93 @@ public final class Techniques {
 
     // ---------- Santuario ----------
 
+    /** Alcance del Cleave: es un corte a poca distancia. */
+    private static final double CLEAVE_RANGE = 5.5;
+    private static final int CLEAVE_TICKS = 18;
+    private static final int CLEAVE_HITS = 6;
+
+    /** Energía maldita de un ser: la de los hechiceros y las maldiciones. Los demás seres no tienen. */
+    private static float cursedEnergy(LivingEntity e) {
+        if (e instanceof ServerPlayer player) {
+            PlayerData data = PlayerDataManager.get(player);
+            return data.energy();
+        }
+        if (e instanceof CurseEntity curse) {
+            return 60 + 60 * curse.grade().ordinal();
+        }
+        if (e instanceof ShikigamiEntity) {
+            return 100;
+        }
+        return 0;
+    }
+
+    /**
+     * Cleave: un torbellino de cortes alrededor de la víctima más cercana (o delante de ti si no hay ninguna).
+     * Cuanta más energía maldita tiene la víctima, más daño recibe.
+     */
     private static void cleave(ServerPlayer p, float mult) {
         ServerLevel level = p.serverLevel();
         Vec3 eye = p.getEyePosition();
         Vec3 look = p.getLookAngle();
         p.swing(InteractionHand.MAIN_HAND, true);
         sound(level, eye, SoundEvents.PLAYER_ATTACK_STRONG, 1.6f, 0.6f);
-        for (LivingEntity e : near(level, p, eye.add(look.scale(2.5)), 3.5)) {
+
+        LivingEntity victim = null;
+        double best = Double.MAX_VALUE;
+        for (LivingEntity e : near(level, p, eye.add(look.scale(3)), CLEAVE_RANGE)) {
             Vec3 to = e.getBoundingBox().getCenter().subtract(eye);
-            if (to.length() > 5.5 || to.normalize().dot(look) < 0.4) {
-                continue;
-            }
-            // El daño crece con la vida del objetivo, como en la técnica original.
-            if (hurt(p, e, 14 * mult + e.getMaxHealth() * 0.08f)) {
-                level.sendParticles(ParticleTypes.CRIT, e.getX(), e.getY(0.5), e.getZ(), 20, 0.3, 0.4, 0.3, 0.4);
+            double distance = to.length();
+            if (distance <= CLEAVE_RANGE && distance < best && to.normalize().dot(look) > 0.5) {
+                best = distance;
+                victim = e;
             }
         }
-        Vec3 side = look.cross(new Vec3(0, 1, 0)).normalize();
-        Vec3 up = side.cross(look).normalize();
-        for (int s = 0; s < 2; s++) {
-            for (int i = -12; i <= 12; i++) {
-                double t = i / 12.0;
-                Vec3 c = eye.add(look.scale(3.2)).add(side.scale(t * 2.8)).add(up.scale(t * (s == 0 ? 1.8 : -1.8)));
-                dust(level, Math.abs(i) < 7 ? BLACK : RED, c, 2, 0.04);
+        final LivingEntity target = victim;
+        final Vec3 fixed = eye.add(look.scale(3.0)).add(0, -0.8, 0);
+        schedule(new BooleanSupplier() {
+            int age;
+
+            @Override
+            public boolean getAsBoolean() {
+                if (age >= CLEAVE_TICKS || !p.isAlive() || p.hasDisconnected()) {
+                    return false;
+                }
+                boolean follow = target != null && target.isAlive();
+                Vec3 center = follow ? target.getBoundingBox().getCenter() : fixed;
+                double halfWidth = follow ? target.getBbWidth() / 2 : 0.3;
+                double height = follow ? target.getBbHeight() : 1.8;
+                cleaveCut(level, center, halfWidth, height, age);
+                cleaveCut(level, center, halfWidth, height, age + 7);
+                if (age % 3 == 0) {
+                    for (LivingEntity e : near(level, p, center, 2.6)) {
+                        float total = 14 * mult + 0.12f * cursedEnergy(e) + 0.04f * e.getMaxHealth();
+                        e.invulnerableTime = 0;
+                        if (hurt(p, e, total / CLEAVE_HITS)) {
+                            level.sendParticles(ParticleTypes.CRIT, e.getX(), e.getY(0.5), e.getZ(), 10, 0.3, 0.4, 0.3, 0.3);
+                        }
+                    }
+                    sound(level, center, SoundEvents.PLAYER_ATTACK_SWEEP, 1f, 0.6f + level.random.nextFloat() * 0.6f);
+                }
+                age++;
+                return true;
             }
-        }
-        level.sendParticles(ParticleTypes.SWEEP_ATTACK, eye.x + look.x * 3, eye.y + look.y * 3, eye.z + look.z * 3, 2, 0.5, 0.4, 0.5, 0);
+        });
     }
 
-    private static void flames(ServerPlayer p, float mult) {
-        ServerLevel level = p.serverLevel();
-        Vec3 eye = p.getEyePosition();
-        Vec3 look = p.getLookAngle();
-        sound(level, eye, SoundEvents.BLAZE_SHOOT, 1.5f, 0.7f);
-        for (double d = 1; d <= 9; d += 0.5) {
-            double r = 0.3 + d * 0.22;
-            Vec3 c = eye.add(look.scale(d));
-            level.sendParticles(ParticleTypes.FLAME, c.x, c.y, c.z, 8, r * 0.5, r * 0.5, r * 0.5, 0.02);
-            level.sendParticles(ParticleTypes.LAVA, c.x, c.y, c.z, 1, r * 0.4, r * 0.4, r * 0.4, 0);
-            level.sendParticles(ParticleTypes.SMOKE, c.x, c.y, c.z, 2, r * 0.5, r * 0.5, r * 0.5, 0.01);
-        }
-        for (LivingEntity e : near(level, p, eye.add(look.scale(4.5)), 5)) {
-            Vec3 to = e.getBoundingBox().getCenter().subtract(eye);
-            if (to.length() <= 9.5 && to.normalize().dot(look) > 0.75) {
-                if (hurt(p, e, 9 * mult)) {
-                    e.setRemainingFireTicks(160);
-                }
-            }
-        }
+    /** Un corte del torbellino: aparece en una posición distinta alrededor del centro en cada tick. */
+    private static void cleaveCut(ServerLevel level, Vec3 center, double halfWidth, double height, int age) {
+        double angle = age * 2.4 + level.random.nextDouble() * 0.8;
+        double radius = halfWidth + 0.9;
+        double dx = Math.cos(angle) * radius;
+        double dz = Math.sin(angle) * radius;
+        double y = center.y + (level.random.nextDouble() - 0.5) * height;
+        CleaveCutEntity cut = new CleaveCutEntity(ModEntities.CLEAVE_CUT, level);
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        cut.moveTo(center.x + dx, y, center.z + dz, yaw, (level.random.nextFloat() - 0.5f) * 50f);
+        level.addFreshEntity(cut);
+        Vec3 at = new Vec3(center.x + dx, y, center.z + dz);
+        dust(level, age % 2 == 0 ? BLACK : RED, at, 4, 0.25);
+        level.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 3, 0.2, 0.2, 0.2, 0.15);
     }
 
     private static void domain(ServerPlayer p, float mult) {
