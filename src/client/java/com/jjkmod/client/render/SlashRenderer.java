@@ -14,7 +14,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 
-/** Dibuja tres medias lunas animadas y brillantes. */
+/** Dibuja una línea de corte (negra con borde blanco) y dos ecos casi paralelos que la siguen. */
 public class SlashRenderer extends EntityRenderer<SlashEntity> {
     private static final ResourceLocation[] FRAMES = new ResourceLocation[6];
 
@@ -32,7 +32,7 @@ public class SlashRenderer extends EntityRenderer<SlashEntity> {
     public void render(SlashEntity entity, float yaw, float partialTick, PoseStack pose,
                        MultiBufferSource buffers, int light) {
         float age = entity.tickCount + partialTick;
-        float[] roll = {-35f, 30f, -70f};
+        float[] roll = {0f, 7f, -7f};
         for (int i = 0; i < roll.length; i++) {
             float local = age - i * 1.5f;
             if (local < 0) {
