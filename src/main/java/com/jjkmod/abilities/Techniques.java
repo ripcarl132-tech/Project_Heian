@@ -92,7 +92,7 @@ public final class Techniques {
             case INFINITO -> {
                 switch (index) {
                     case 0 -> infinity(p);
-                    case 1 -> blue(p, mult);
+                    case 1 -> LapseBlue.cast(p, mult);
                     case 2 -> red(p, mult);
                     default -> purple(p, mult);
                 }
@@ -415,41 +415,6 @@ public final class Techniques {
                 e.hurtMarked = true;
             }
             return true;
-        });
-    }
-
-    private static void blue(ServerPlayer p, float mult) {
-        ServerLevel level = p.serverLevel();
-        Vec3 center = p.pick(14, 0f, false).getLocation();
-        sound(level, center, SoundEvents.ENDERMAN_TELEPORT, 1.5f, 0.4f);
-        TASKS.add(new Task() {
-            int age;
-
-            @Override
-            public boolean tick() {
-                if (age++ >= 60 || p.hasDisconnected()) {
-                    return false;
-                }
-                for (LivingEntity e : near(level, p, center, 9)) {
-                    Vec3 pull = center.subtract(e.getBoundingBox().getCenter());
-                    if (pull.length() > 0.5) {
-                        e.setDeltaMovement(e.getDeltaMovement().scale(0.6).add(pull.normalize().scale(0.45)));
-                        e.hurtMarked = true;
-                    }
-                    if (age % 10 == 0 && pull.length() < 2.5) {
-                        e.invulnerableTime = 0;
-                        hurt(p, e, 1.5f * mult);
-                    }
-                }
-                for (int i = 0; i < 10; i++) {
-                    double a = level.random.nextDouble() * Math.PI * 2;
-                    double r = 0.5 + level.random.nextDouble() * 3;
-                    Vec3 at = center.add(Math.cos(a) * r, (level.random.nextDouble() - 0.5) * r, Math.sin(a) * r);
-                    dust(level, BLUE, at, 1, 0.05);
-                }
-                level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, center.x, center.y, center.z, 4, 0.3, 0.3, 0.3, 0.02);
-                return true;
-            }
         });
     }
 

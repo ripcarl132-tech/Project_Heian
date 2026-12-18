@@ -12,7 +12,7 @@ public enum Ritual {
             new Ability("Santuario Malévolo", Grade.SPECIAL, 100, 120))),
     INFINITO("infinito", "Infinito", List.of(
             new Ability("Infinito", Grade.GRADE_4, 30, 20),
-            new Ability("Azul", Grade.GRADE_3, 20, 6),
+            new Ability("Lapse blue", Grade.GRADE_3, 20, 6),
             new Ability("Rojo", Grade.GRADE_2, 35, 10),
             new Ability("Púrpura", Grade.SPECIAL, 90, 90))),
     DIEZ_SOMBRAS("diez_sombras", "Diez Sombras", List.of(
