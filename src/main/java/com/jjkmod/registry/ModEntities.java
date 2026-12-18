@@ -3,6 +3,7 @@ package com.jjkmod.registry;
 import com.jjkmod.JJKMod;
 import com.jjkmod.entities.BoltEntity;
 import com.jjkmod.entities.CurseEntity;
+import com.jjkmod.entities.CutEntity;
 import com.jjkmod.entities.CurseGrade;
 import com.jjkmod.entities.ShikigamiEntity;
 import com.jjkmod.entities.ShikigamiKind;
@@ -30,6 +31,11 @@ public final class ModEntities {
             BuiltInRegistries.ENTITY_TYPE, JJKMod.id("bolt"),
             EntityType.Builder.<BoltEntity>of(BoltEntity::new, MobCategory.MISC)
                     .sized(1f, 1f).clientTrackingRange(12).updateInterval(20).noSave().build("bolt"));
+
+    public static final EntityType<CutEntity> CUT = Registry.register(
+            BuiltInRegistries.ENTITY_TYPE, JJKMod.id("cut"),
+            EntityType.Builder.<CutEntity>of(CutEntity::new, MobCategory.MISC)
+                    .sized(0.3f, 0.3f).clientTrackingRange(10).updateInterval(20).noSave().build("cut"));
 
     public static final Map<CurseGrade, EntityType<CurseEntity>> CURSES = new EnumMap<>(CurseGrade.class);
 

@@ -66,6 +66,10 @@ public final class AbilityService {
     }
 
     public static void handle(ServerPlayer player, ActionPayload action) {
+        if (action.action() == ActionPayload.RELEASE) {
+            Techniques.release(player);
+            return;
+        }
         if (action.action() == ActionPayload.PROMOTE) {
             ProgressionEvents.tryPromote(player);
             return;
