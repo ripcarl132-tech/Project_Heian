@@ -1,7 +1,8 @@
 package com.jjkmod.abilities;
 
+import com.jjkmod.entities.LapseBlueEntity;
+import com.jjkmod.registry.ModEntities;
 import java.util.function.BooleanSupplier;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.server.level.ServerLevel;
@@ -16,21 +17,17 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3f;
 
 /**
  * Lapse blue: una esfera de energía azul que flota donde apuntas y atrae todo hacia ella.
- * Arrastra criaturas, objetos sueltos y proyectiles, y se ve cómo el aire entra en espiral hacia el núcleo.
+ * La esfera se dibuja con una entidad y una textura ({@link LapseBlueEntity}); aquí está la atracción,
+ * el daño y las partículas de aire que entran en espiral.
  */
 final class LapseBlue {
-    /** Duración en ticks (60 = 3 segundos). */
-    private static final int DURATION = 60;
+    /** Duración en ticks (60 = 3 segundos); coincide con la de la esfera. */
+    private static final int DURATION = LapseBlueEntity.LIFETIME;
     /** Distancia hasta la que atrae. */
     private static final double PULL_RADIUS = 9.0;
-
-    private static final DustParticleOptions CORE = new DustParticleOptions(new Vector3f(0.4f, 0.85f, 1f), 2.2f);
-    private static final DustParticleOptions WHITE = new DustParticleOptions(new Vector3f(0.9f, 0.97f, 1f), 1.6f);
-    private static final DustParticleOptions ARC = new DustParticleOptions(new Vector3f(0.8f, 0.93f, 1f), 0.9f);
 
     private LapseBlue() {
     }
@@ -42,15 +39,9 @@ final class LapseBlue {
         Vec3 center = hit.getType() == HitResult.Type.BLOCK ? hit.getLocation().add(0, 1.0, 0) : hit.getLocation();
         Techniques.sound(level, center, SoundEvents.ENDERMAN_TELEPORT, 1.5f, 0.4f);
 
-        // Tres anillos de energía inclinados de forma distinta que giran alrededor de la esfera.
-        Vec3[][] rings = new Vec3[3][2];
-        for (int k = 0; k < rings.length; k++) {
-            Vec3 normal = randomDirection(level);
-            Vec3 u = normal.cross(new Vec3(0, 1, 0));
-            u = u.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : u.normalize();
-            rings[k][0] = u;
-            rings[k][1] = normal.cross(u);
-        }
+        LapseBlueEntity sphere = new LapseBlueEntity(ModEntities.LAPSE_BLUE, level);
+        sphere.moveTo(center.x, center.y - 0.25, center.z, 0f, 0f);
+        level.addFreshEntity(sphere);
 
         Techniques.schedule(new BooleanSupplier() {
             int age;
@@ -58,6 +49,7 @@ final class LapseBlue {
             @Override
             public boolean getAsBoolean() {
                 if (p.hasDisconnected()) {
+                    sphere.discard();
                     return false;
                 }
                 if (age >= DURATION) {
@@ -65,9 +57,10 @@ final class LapseBlue {
                     return false;
                 }
                 pull(level, p, center, age, mult);
-                drawSphere(level, center, age);
-                drawRings(level, center, rings, age);
                 drawAir(level, center);
+                if (age % 3 == 0) {
+                    level.sendParticles(ParticleTypes.ELECTRIC_SPARK, center.x, center.y, center.z, 2, 0.9, 0.9, 0.9, 0.05);
+                }
                 if (age % 20 == 0) {
                     Techniques.sound(level, center, SoundEvents.ENDERMAN_TELEPORT, 0.5f, 0.3f);
                 }
@@ -111,41 +104,11 @@ final class LapseBlue {
                 || (e instanceof Projectile && ((Projectile) e).getOwner() != owner);
     }
 
-    // ---------- efectos visuales ----------
+    // ---------- partículas ----------
 
-    /** Núcleo brillante que crece al empezar y late mientras dura. */
-    private static void drawSphere(ServerLevel level, Vec3 c, int age) {
-        double grow = Math.min(1.0, age / 8.0);
-        double radius = (0.35 + 0.65 * grow) * (1.0 + 0.06 * Math.sin(age * 0.8));
-        for (int i = 0; i < 9; i++) {
-            Techniques.dust(level, i % 3 == 0 ? WHITE : CORE, c.add(randomInSphere(level, radius)), 1, 0.05);
-        }
-        level.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 2, radius * 0.4, radius * 0.4, radius * 0.4, 0.01);
-        level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, c.x, c.y, c.z, 3, radius * 0.6, radius * 0.6, radius * 0.6, 0.02);
-        // Chispas en el borde: la energía se ve irregular, como en el anime.
-        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 2, radius * 1.2, radius * 1.2, radius * 1.2, 0.05);
-    }
-
-    /** Arcos finos de luz que giran alrededor de la esfera. */
-    private static void drawRings(ServerLevel level, Vec3 c, Vec3[][] rings, int age) {
-        if (age % 2 != 0) {
-            return;
-        }
-        double grow = Math.min(1.0, age / 10.0);
-        for (int k = 0; k < rings.length; k++) {
-            double radius = (1.5 + 0.45 * k) * grow;
-            double phase = age * (k % 2 == 0 ? 0.30 : -0.24) + k * 2.1;
-            for (int i = 0; i < 8; i++) {
-                double a = phase + i * 0.1;
-                Vec3 at = c.add(rings[k][0].scale(Math.cos(a) * radius)).add(rings[k][1].scale(Math.sin(a) * radius));
-                Techniques.dust(level, ARC, at, 1, 0.0);
-            }
-        }
-    }
-
-    /** El aire lejano entra en espiral hacia el núcleo: partículas con velocidad hacia el centro. */
+    /** El aire lejano entra en espiral hacia el núcleo: partículas blancas con velocidad hacia el centro. */
     private static void drawAir(ServerLevel level, Vec3 c) {
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < 6; i++) {
             Vec3 dir = randomDirection(level);
             double distance = 5 + level.random.nextDouble() * 4;
             Vec3 at = c.add(dir.scale(distance));
@@ -153,8 +116,7 @@ final class LapseBlue {
             Vec3 tangent = inward.cross(new Vec3(0, 1, 0));
             tangent = tangent.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : tangent.normalize();
             Vec3 velocity = inward.scale(distance * 0.075).add(tangent.scale(distance * 0.03));
-            SimpleParticleType type = i % 4 == 0 ? ParticleTypes.CLOUD
-                    : (i % 2 == 0 ? ParticleTypes.END_ROD : ParticleTypes.SOUL_FIRE_FLAME);
+            SimpleParticleType type = i % 3 == 0 ? ParticleTypes.END_ROD : ParticleTypes.CLOUD;
             // Con count = 0 las tres cifras siguientes son la velocidad de la partícula.
             level.sendParticles(type, at.x, at.y, at.z, 0, velocity.x, velocity.y, velocity.z, 1.0);
         }
@@ -163,18 +125,12 @@ final class LapseBlue {
     private static void collapse(ServerLevel level, Vec3 c) {
         Techniques.sound(level, c, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1.5f, 0.6f);
         level.sendParticles(ParticleTypes.FLASH, c.x, c.y, c.z, 1, 0, 0, 0, 0);
-        level.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 40, 0.2, 0.2, 0.2, 0.35);
-        level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, c.x, c.y, c.z, 25, 0.3, 0.3, 0.3, 0.2);
+        level.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 30, 0.2, 0.2, 0.2, 0.3);
+        level.sendParticles(ParticleTypes.CLOUD, c.x, c.y, c.z, 20, 0.2, 0.2, 0.2, 0.2);
     }
-
-    // ---------- utilidades ----------
 
     private static Vec3 randomDirection(ServerLevel level) {
         Vec3 d = new Vec3(level.random.nextGaussian(), level.random.nextGaussian(), level.random.nextGaussian());
         return d.lengthSqr() < 1.0E-6 ? new Vec3(0, 1, 0) : d.normalize();
-    }
-
-    private static Vec3 randomInSphere(ServerLevel level, double radius) {
-        return randomDirection(level).scale(radius * Math.cbrt(level.random.nextDouble()));
     }
 }
