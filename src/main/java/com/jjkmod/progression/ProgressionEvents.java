@@ -45,7 +45,8 @@ public final class ProgressionEvents {
         if (after.level() > before) {
             player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1f, 1f);
-            player.displayClientMessage(Component.literal("Nivel " + after.level()), true);
+            player.displayClientMessage(Component.literal("Nivel " + after.level() + " (+"
+                    + PlayerData.POINTS_PER_LEVEL * (after.level() - before) + " puntos)"), true);
             if (after.level() >= Progression.maxLevel(after.grade())) {
                 player.sendSystemMessage(Component.literal(
                         "Alcanzaste el nivel máximo de tu grado. Revisa la pestaña Progreso."));
