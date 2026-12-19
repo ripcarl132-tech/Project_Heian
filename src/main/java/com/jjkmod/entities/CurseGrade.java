@@ -2,7 +2,7 @@ package com.jjkmod.entities;
 
 /** Clasificación de las maldiciones: más grado = más vida, más daño y menos apariciones. */
 public enum CurseGrade {
-    WEAK("curse_weak", "Maldición débil", 14, 3, 0.27, 0.0, 0.8f, 0.5f, 1.4f, 20, 3, 8, 1),
+    WEAK("curse_weak", "Maldición de grado 4", 10, 2, 0.27, 0.0, 0.35f, 0.7f, 0.8f, 20, 3, 8, 1),
     GRADE_3("curse_3", "Maldición de grado 3", 30, 5, 0.26, 0.2, 1.0f, 0.6f, 1.8f, 8, 2, 25, 1),
     GRADE_2("curse_2", "Maldición de grado 2", 70, 8, 0.27, 0.4, 1.2f, 0.7f, 2.1f, 3, 1, 80, 1),
     GRADE_1("curse_1", "Maldición de grado 1", 160, 13, 0.28, 0.7, 1.5f, 0.9f, 2.7f, 1, 1, 250, 3),

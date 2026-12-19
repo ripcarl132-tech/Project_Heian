@@ -9,7 +9,7 @@
   "environment": "*",
   "entrypoints": {
     "main": ["com.jjkmod.JJKMod"],
-    "client": ["com.jjkmod.client.JJKModClient"]
+    "client": ["com.jjkmod.client.JJKModClient", "com.jjkmod.client.JJKModClientExtras"]
   },
   "depends": {
     "fabricloader": ">=0.20.1",

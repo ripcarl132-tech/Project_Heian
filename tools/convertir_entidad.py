@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Convierte un modelo de criatura de Blockbench (Free Model) para que el mod lo dibuje con animación.
 
-Uso:   python tools/convertir_entidad.py RUTA/modelo.bbmodel NOMBRE [--vista vista.png]
+Uso:   python tools/convertir_entidad.py RUTA/modelo.bbmodel NOMBRE [--girar] [--vista vista.png]
+--girar: usa esto si el frente del modelo mira hacia +Z (el script lo da vuelta y lo centra).
 Ejemplo: python tools/convertir_entidad.py Lobo_Demonio.bbmodel shikigami_dog_white
 Genera: src/main/resources/assets/jjkmod/entity_models/NOMBRE.json
         src/main/resources/assets/jjkmod/textures/entity/NOMBRE.png  (todas las texturas del modelo en una tira)
@@ -34,19 +35,31 @@ def main():
         sys.exit(__doc__)
     modelo = json.load(open(sys.argv[1], encoding='utf-8')); nombre = sys.argv[2]
     texturas = [Image.open(io.BytesIO(base64.b64decode(t['source'].split(',', 1)[1]))).convert('RGBA') for t in modelo['textures']]
-    lado = 16 if not texturas else texturas[0].width
-    tira = Image.new('RGBA', (lado * len(texturas), lado), (0, 0, 0, 0))
+    ancho, alto = texturas[0].size
+    uvw = modelo.get('resolution', {}).get('width', ancho); uvh = modelo.get('resolution', {}).get('height', alto)
+    tira = Image.new('RGBA', (ancho * len(texturas), alto), (0, 0, 0, 0))
     for i, t in enumerate(texturas):
-        tira.paste(t.resize((lado, lado)), (i * lado, 0))
+        tira.paste(t.resize((ancho, alto)), (i * ancho, 0))
     os.makedirs(os.path.join(SALIDA, 'textures/entity'), exist_ok=True)
     os.makedirs(os.path.join(SALIDA, 'entity_models'), exist_ok=True)
     tira.save(os.path.join(SALIDA, 'textures/entity', nombre + '.png'))
     por_id = {e['uuid']: e for e in modelo['elements']}
     info = {g['uuid']: g for g in modelo['groups']}
     grupos = []; todos = []
-    for nodo in modelo['outliner']:
+    def hijos(nodo):  # cubos del grupo, incluidos los de subgrupos
+        for c in nodo['children']:
+            if isinstance(c, dict):
+                yield from hijos(c)
+            else:
+                yield c
+    nodos = [n for n in modelo['outliner'] if isinstance(n, dict)]
+    sueltos = [n for n in modelo['outliner'] if isinstance(n, str)]
+    if sueltos:  # cubos sin grupo: se tratan como un grupo 'body'
+        nodos.append({'uuid': '_sueltos', 'children': sueltos})
+        info['_sueltos'] = {'name': 'body', 'origin': [0, 0, 0]}
+    for nodo in nodos:
         g = info[nodo['uuid']]; quads = []
-        for hijo in nodo['children']:
+        for hijo in hijos(nodo):
             e = por_id.get(hijo) if isinstance(hijo, str) else None
             if not e or e['type'] != 'cube' or e.get('export') is False:
                 continue
@@ -74,14 +87,24 @@ def main():
                     if any(abs(fila[3] - x) < 1e-6 for x in (u1, u2)) and any(abs(fila[4] - y) < 1e-6 for y in (v1, v2)):
                         idx = cara['texture']; break
             for k in range(4):
-                fila[k * 5 + 3] = round((idx * lado + fila[k * 5 + 3] * lado / 16) / (lado * len(texturas)), 5)
-                fila[k * 5 + 4] = round(fila[k * 5 + 4] / 16, 5)
+                fila[k * 5 + 3] = round((idx * ancho + fila[k * 5 + 3] / uvw * ancho) / (ancho * len(texturas)), 5)
+                fila[k * 5 + 4] = round(fila[k * 5 + 4] / uvh, 5)
                 for c in range(3):
                     fila[k * 5 + c] = round(fila[k * 5 + c], 5)
             lista.append(fila + [round(c, 4) for c in n])
         o = g.get('origin', [0, 0, 0])
         salida.append({'name': g['name'], 'pivot': [o[0] / 16, o[1] / 16, o[2] / 16], 'quads': lista})
         todos += lista
+    if '--girar' in sys.argv:  # frente hacia +Z -> -Z, y centrado en X y Z
+        pts = [(q[k * 5], q[k * 5 + 2]) for g in salida for q in g['quads'] for k in range(4)]
+        cx = (min(p[0] for p in pts) + max(p[0] for p in pts)) / 2; cz = (min(p[1] for p in pts) + max(p[1] for p in pts)) / 2
+        for g in salida:
+            g['pivot'] = [-(g['pivot'][0] - cx), g['pivot'][1], -(g['pivot'][2] - cz)]
+            for q in g['quads']:
+                for k in range(4):
+                    q[k * 5] = round(-(q[k * 5] - cx), 5); q[k * 5 + 2] = round(-(q[k * 5 + 2] - cz), 5)
+                q[20] = -q[20]; q[22] = -q[22]
+        todos = [q for g in salida for q in g['quads']]
     json.dump({'groups': salida}, open(os.path.join(SALIDA, 'entity_models', nombre + '.json'), 'w'), separators=(',', ':'))
     print(sum(len(g['quads']) for g in salida), 'caras en', len(salida), 'grupos')
     if '--vista' in sys.argv:  # vista lateral: el frente (-Z) queda a la izquierda
