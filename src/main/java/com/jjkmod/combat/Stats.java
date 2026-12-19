@@ -8,7 +8,7 @@ public final class Stats {
     }
 
     public static float maxEnergy(PlayerData d) {
-        return 100 + 10 * (d.level() - 1) + 50 * d.grade().ordinal();
+        return 50 + 5 * (d.level() - 1) + 25 * d.grade().ordinal();
     }
 
     public static int extraHealth(PlayerData d) {
