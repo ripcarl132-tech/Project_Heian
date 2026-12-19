@@ -46,7 +46,7 @@ public final class AbilityService {
             }
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 PlayerData data = PlayerDataManager.update(player,
-                        d -> d.withEnergy(Math.min(Stats.maxEnergy(d), d.energy() + 2.5f)));
+                        d -> d.withEnergy(Math.min(Stats.maxEnergy(d), d.energy() + 1.0f)));
                 bonus(player.getAttribute(Attributes.MAX_HEALTH), Stats.extraHealth(data));
                 bonus(player.getAttribute(Attributes.ARMOR), Stats.extraDefense(data));
                 sync(player);
