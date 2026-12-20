@@ -8,7 +8,7 @@
   "license": "All-Rights-Reserved",
   "environment": "*",
   "entrypoints": {
-    "main": ["com.jjkmod.JJKMod"],
+    "main": ["com.jjkmod.JJKMod", "com.jjkmod.JJKModExtras"],
     "client": ["com.jjkmod.client.JJKModClient", "com.jjkmod.client.JJKModClientExtras"]
   },
   "depends": {
