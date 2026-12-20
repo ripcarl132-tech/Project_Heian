@@ -13,8 +13,11 @@ public final class MenuActions {
 
     /** Devuelve true si la acción era de este grupo y ya se atendió. */
     public static boolean handle(ServerPlayer player, ActionPayload action) {
-        int value = action.value();
-        switch (action.action()) {
+        return handle(player, action.action(), action.value());
+    }
+
+    public static boolean handle(ServerPlayer player, int action, int value) {
+        switch (action) {
             case ActionPayload.ALLOCATE -> {
                 if (value >= 0 && value < PlayerData.STAT_COUNT && PlayerDataManager.get(player).availablePoints() > 0) {
                     PlayerDataManager.update(player, d -> d.withPoint(value));

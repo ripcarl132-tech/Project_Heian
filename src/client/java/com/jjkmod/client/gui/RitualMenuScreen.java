@@ -5,6 +5,7 @@ import com.jjkmod.combat.Stats;
 import com.jjkmod.data.PlayerData;
 import com.jjkmod.jujutsu.JujutsuTechnique;
 import com.jjkmod.networking.ActionPayload;
+import com.jjkmod.networking.MenuActionPayload;
 import com.jjkmod.progression.Grade;
 import com.jjkmod.progression.Progression;
 import com.jjkmod.ritual.Ritual;
@@ -115,7 +116,7 @@ public class RitualMenuScreen extends Screen {
 
     private void renderStats(GuiGraphics g, int x, int y, int mouseX, int mouseY) {
         int available = data.availablePoints();
-        g.drawString(font, "Puntos por repartir: " + available + "  (Shift: de 5 en 5)", x, y, available > 0 ? accent : GREY);
+        g.drawString(font, "Puntos por repartir: " + available + (available > 0 ? "  (Shift: de 5 en 5)" : "  (5 por cada nivel que subas)"), x, y, available > 0 ? accent : GREY);
         String[] values = {
                 (int) (20 + Stats.extraHealth(data)) + " PV",
                 (int) data.energy() + " / " + (int) Stats.maxEnergy(data),
@@ -266,13 +267,13 @@ public class RitualMenuScreen extends Screen {
                 if (inPlus(mouseX, mouseY, i)) {
                     int times = hasShiftDown() ? 5 : 1;
                     for (int k = 0; k < times; k++) {
-                        ClientPlayNetworking.send(new ActionPayload(ActionPayload.ALLOCATE, i));
+                        ClientPlayNetworking.send(new MenuActionPayload(ActionPayload.ALLOCATE, i));
                     }
                     return true;
                 }
             }
             if (mouseX >= left + 14 && mouseX < left + 114 && mouseY >= top + h - 22 && mouseY < top + h - 8) {
-                ClientPlayNetworking.send(new ActionPayload(ActionPayload.RESET_POINTS, 0));
+                ClientPlayNetworking.send(new MenuActionPayload(ActionPayload.RESET_POINTS, 0));
                 return true;
             }
         } else if (tab == 3 && Progression.canPromote(data)
@@ -292,7 +293,7 @@ public class RitualMenuScreen extends Screen {
             for (int i = 0; i < all.length; i++) {
                 if (inLearn(mouseX, mouseY, i) && !data.unlockedAbilities().contains(all[i].key())
                         && data.grade().ordinal() >= all[i].minGrade().ordinal()) {
-                    ClientPlayNetworking.send(new ActionPayload(ActionPayload.LEARN, i));
+                    ClientPlayNetworking.send(new MenuActionPayload(ActionPayload.LEARN, i));
                     return true;
                 }
             }
